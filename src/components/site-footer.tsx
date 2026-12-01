@@ -6,7 +6,7 @@ export function SiteFooter() {
           <span className="text-foreground font-display">LendLoop</span>, a
           neighborhood tool library.
         </p>
-        <p>Borrow what you need. Lend what you don&apos;t.</p>
+        <p>One neighborhood. One toolbox.</p>
       </div>
     </footer>
   );

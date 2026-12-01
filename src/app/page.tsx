@@ -80,14 +80,12 @@ export default function HomePage() {
           <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 py-16 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:py-24">
             <div className="space-y-7">
               <p className="bg-card inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium">
-                <span className="bg-terracotta size-2 rounded-full" />
-                Your neighborhood tool library
+                <span className="bg-terracotta size-2 rounded-full" />A tool
+                library for your street
               </p>
               <h1 className="font-display text-5xl leading-[1.05] font-semibold sm:text-6xl">
-                Borrow what you need.{" "}
-                <em className="text-primary not-italic">
-                  Lend what you don&apos;t.
-                </em>
+                One neighborhood.{" "}
+                <em className="text-primary not-italic">One toolbox.</em>
               </h1>
               <p className="text-muted-foreground max-w-xl text-lg leading-relaxed">
                 LendLoop is a lending board for the people on your street. List
