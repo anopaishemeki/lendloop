@@ -299,6 +299,12 @@ There are two roles:
 - The request-notification workflow doesn't store successful executions.
 - Error alerts contain no payload data.
 
+**Browser security headers** (`src/lib/security-headers.ts`, set for every route in `next.config.ts`)
+- **Content-Security-Policy:** scripts, connections and frames are limited to this app, the Clerk instance (read from the publishable key), Clerk's bot checks and the Convex deployment. Framing, plugins, `<base>` rewrites and form posts to other sites are refused.
+- Inline scripts stay allowed (`'unsafe-inline'`), because Next's hydration needs them. The stricter alternative, a per-request nonce, would make every page render on demand; it is listed under [Running in production](#running-in-production).
+- Also sent: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off camera, microphone, geolocation and payment. Vercel adds HSTS.
+- Checked in a browser, signed out and signed in, with no policy violations; the policy itself is unit tested.
+
 **Analytics**
 - Vercel Web Analytics (`src/components/site-analytics.tsx`) counts page views without cookies and only on Vercel deployments.
 - Query strings are stripped before a page view leaves the browser, because admin filter URLs can carry search text such as a neighbor's name (`?q=…`).
@@ -429,6 +435,7 @@ The steps in [`n8n/README.md#testing-an-import`](n8n/README.md#testing-an-import
 - **n8n execution data:** keep saving successful executions off (`saveDataSuccessExecution: none`, as exported) so borrower emails don't pile up in execution history; failed runs are still saved.
 - **Scale:**
   - Consider a counter table for availability instead of a per-tool index read.
+- **Stricter CSP:** replace `'unsafe-inline'` for scripts with a per-request nonce (`clerkMiddleware`'s `contentSecurityPolicy: { strict: true }` generates one), accepting that pages then render on demand; add a `report-to` endpoint to see violations.
 - **Observability:**
   - Ship Convex logs to a log service.
 - **Staging:** the end-to-end tests run against the dev Convex deployment, which the live demo also uses. A dedicated staging deployment (its own Convex project and Clerk instance) would keep test data off the live board.
