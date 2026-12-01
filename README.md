@@ -20,6 +20,7 @@ A neighborhood tool-lending board. Neighbors list tools they're happy to lend, r
 - [Decisions](#decisions)
 - [Assumptions and what is not verified end to end](#assumptions-and-what-is-not-verified-end-to-end)
 - [Running in production](#running-in-production)
+- [How this was built](#how-this-was-built)
 - [Project layout](#project-layout)
 - [Scripts](#scripts)
 - [Maintenance commands](#maintenance-commands)
@@ -45,7 +46,7 @@ A neighborhood tool-lending board. Neighbors list tools they're happy to lend, r
 | 4 | [`convex/http.ts`](convex/http.ts), [`convex/reminders.ts`](convex/reminders.ts) | n8n → Convex: signed endpoints, single-use signatures, and the idempotent reminder write-back |
 | 5 | [`n8n/workflows/`](n8n/workflows), [`n8n/README.md`](n8n/README.md) | The three exported workflows: request notifications, overdue reminders, and the error handler |
 
-Then: [Requirements checklist](#requirements-checklist) maps each line of the brief to its code, [Security and data minimization](#security-and-data-minimization) and [Decisions](#decisions) give the reasoning, and [Running in production](#running-in-production) is the production note. To run it yourself, see [Local setup](#local-setup).
+Then: [Requirements checklist](#requirements-checklist) maps each line of the brief to its code, [Security and data minimization](#security-and-data-minimization) and [Decisions](#decisions) give the reasoning, [Running in production](#running-in-production) is the production note, and [How this was built](#how-this-was-built) says how an AI coding agent was used. To run it yourself, see [Local setup](#local-setup).
 
 ## Requirements checklist
 
@@ -496,6 +497,16 @@ The steps in [`n8n/README.md#testing-an-import`](n8n/README.md#testing-an-import
     - Variables are a licensed feature on self-hosted installs, so without a license use environment variables (the workflows already support this) or external secrets.
     - Choose it when compliance or volume justifies the operational load.
   - **Either way** the workflow JSON is unchanged; see [`n8n/README.md`](n8n/README.md) for the per-instance values.
+
+## How this was built
+
+The brief allows LLMs for writing code, and I used one throughout. LendLoop was built with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent, working in this repository under my direction.
+
+- **The agent** wrote most of the code, tests and documentation, and ran the checks.
+- **I** set the scope and priorities, chose between the options it proposed, created the Clerk, Convex, n8n, Resend and Vercel accounts and set their secrets, and tested the app by hand in the browser.
+- **Every change** went through its own branch and pull request (47 so far): lint, strict type-checking, the test suite and CI, plus an automated code review and a simplification pass before merging.
+- [`CLAUDE.md`](CLAUDE.md) holds the standing instructions the agent works from.
+- Commits and pull requests carry no per-change attribution lines. This section is the disclosure instead.
 
 ## Project layout
 

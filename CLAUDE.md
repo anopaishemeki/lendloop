@@ -9,7 +9,7 @@ LendLoop is a neighborhood tool-lending board: Next.js 16 (App Router), strict T
 - Use **npm / npx only, never bun/bunx** (Bun is broken on the user's machines).
 - GitHub account for git and gh: **anopaishemeki**. Repo-local identity: `anopaishemeki <60002356+anopaishemeki@users.noreply.github.com>`. The gh token needs the `workflow` scope because of `.github/workflows/ci.yml`.
 - Each change goes on its own branch off an up-to-date `main` (`feat/…`, `fix/…`, `docs/…`).
-- Granular Conventional Commits. **No AI attribution anywhere**: no `Co-Authored-By`, no "Generated with" lines in commits or PRs.
+- Granular Conventional Commits. **No per-change attribution lines**: no `Co-Authored-By`, no "Generated with" lines in commits or PRs. AI use is disclosed once, in the README's "How this was built" section; keep that section accurate.
 - Before publishing a branch, run `/code-review` and then `/simplify`, and fix everything they find.
 - Run the full local gate before pushing: `npm run lint && npm run typecheck && npm test && npm run check:n8n && npm run build`.
 - Then push, `gh pr create`, wait for CI, `gh pr merge --squash --delete-branch`, and pull `main`.
