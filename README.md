@@ -472,6 +472,13 @@ The steps in [`n8n/README.md#testing-an-import`](n8n/README.md#testing-an-import
 
 ## Running in production
 
+In short, three things change:
+1. **Production services of their own:** a production Convex deployment and Clerk instance (the demo runs on development ones), plus a separate staging deployment so tests stay off live data.
+2. **A paid or self-hosted n8n** in place of the Cloud trial, with successful executions not saved, so borrower emails don't sit in execution history.
+3. **Tighter security and visibility:** a nonce-based Content-Security-Policy, and Convex logs shipped to a log service.
+
+The details:
+
 - **Convex:** run `npx convex deploy` to a production deployment and set the same env variables with `--prod`, including the ops-alert ones (`RESEND_API_KEY`, `RESEND_FROM`, `OPS_ALERT_EMAIL`). Use a production Clerk instance and keys. On a deployment that already has data, run the migrations once (see [Maintenance commands](#maintenance-commands)).
 - **Deploy order:** keep Convex changes backward compatible (new arguments and fields optional), because Convex and the website deploy separately. A breaking change to a function's arguments or return shape is live before the website that expects it, so ship the website first or split the change.
 - **Hosting:** the app runs on Vercel (production branch `main`, a preview deployment per PR). Point a custom domain at it and update `APP_URL` in Convex to match.
