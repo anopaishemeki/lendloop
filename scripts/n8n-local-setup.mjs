@@ -27,6 +27,7 @@ const WORKFLOW_IDS = {
 const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/gu;
 const WEBHOOK_ATTEMPTS = 30;
 const WEBHOOK_RETRY_MS = 3000;
+const WEBHOOK_TIMEOUT_MS = 10_000;
 const NOISE =
   /Error tracking disabled|license SDK|restart n8n|will not take effect/u;
 
@@ -84,19 +85,34 @@ function prepared(filePath) {
 }
 
 /**
- * True once an unsigned POST gets the workflow's 401: the tunnel's DNS name
+ * Posts unsigned until the workflow answers 401: by then the tunnel's DNS name
  * resolves, the gateway forwards, and the published workflow is listening.
+ * Returns the last status seen (null if nothing ever answered).
  */
-async function rejectsUnsigned(url, attemptsLeft = WEBHOOK_ATTEMPTS) {
-  if (attemptsLeft === 0) return false;
-  // A rejected fetch means DNS for a new quick tunnel is not live yet.
-  const status = await fetch(url, { body: "{}", method: "POST" }).then(
+async function unsignedStatus(url, attemptsLeft = WEBHOOK_ATTEMPTS) {
+  // A rejected fetch means DNS for a new quick tunnel is not live yet, or the
+  // request timed out.
+  const status = await fetch(url, {
+    body: "{}",
+    method: "POST",
+    signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+  }).then(
     (res) => res.status,
     () => null
   );
-  if (status === 401) return true;
+  if (status === 401 || attemptsLeft <= 1) return status;
   await sleep(WEBHOOK_RETRY_MS);
-  return rejectsUnsigned(url, attemptsLeft - 1);
+  return unsignedStatus(url, attemptsLeft - 1);
+}
+
+function webhookVerdict(status) {
+  if (status === 401) {
+    return "  It is reachable, and turns away unsigned requests (401).";
+  }
+  if (status === null) {
+    return "  No answer yet. A new tunnel name can take a minute to resolve; Convex retries meanwhile.";
+  }
+  return `  It answered ${status}, not the expected 401. Check n8n/.env and \`docker compose logs n8n\`.`;
 }
 
 const workflows = workflowFiles().map(prepared);
@@ -167,11 +183,7 @@ console.log(
 if (tunnel) {
   const webhook = `${tunnel}/webhook/lendloop/request-events`;
   console.log("Waiting for the public webhook to answer…");
-  console.log(
-    (await rejectsUnsigned(webhook))
-      ? "  It is reachable, and turns away unsigned requests (401)."
-      : "  No answer yet. A new tunnel name can take a minute to resolve; Convex retries meanwhile."
-  );
+  console.log(webhookVerdict(await unsignedStatus(webhook)));
   console.log(
     `\nPoint Convex at the webhook (the tunnel URL changes when the tunnel restarts):\n\n  npx convex env set N8N_REQUEST_WEBHOOK_URL ${webhook}\n`
   );
