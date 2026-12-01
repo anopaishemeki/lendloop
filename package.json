@@ -21,6 +21,7 @@
     "test:unit": "vitest run --project unit",
     "check:n8n": "node scripts/check-n8n-exports.mjs",
     "sync:n8n": "node scripts/sync-n8n-snippets.mjs",
+    "n8n:setup": "node scripts/n8n-local-setup.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
