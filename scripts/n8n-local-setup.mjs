@@ -25,7 +25,8 @@ const WORKFLOW_IDS = {
 };
 // cloudflared also logs https://api.trycloudflare.com when a request fails.
 const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/gu;
-const WEBHOOK_ATTEMPTS = 30;
+// A new quick-tunnel name takes a minute or more to appear in DNS.
+const WEBHOOK_WAIT_MS = 180_000;
 const WEBHOOK_RETRY_MS = 3000;
 const WEBHOOK_TIMEOUT_MS = 10_000;
 const NOISE =
@@ -89,7 +90,7 @@ function prepared(filePath) {
  * resolves, the gateway forwards, and the published workflow is listening.
  * Returns the last status seen (null if nothing ever answered).
  */
-async function unsignedStatus(url, attemptsLeft = WEBHOOK_ATTEMPTS) {
+async function unsignedStatus(url, deadline = Date.now() + WEBHOOK_WAIT_MS) {
   // A rejected fetch means DNS for a new quick tunnel is not live yet, or the
   // request timed out.
   const status = await fetch(url, {
@@ -100,9 +101,9 @@ async function unsignedStatus(url, attemptsLeft = WEBHOOK_ATTEMPTS) {
     (res) => res.status,
     () => null
   );
-  if (status === 401 || attemptsLeft <= 1) return status;
+  if (status === 401 || Date.now() >= deadline) return status;
   await sleep(WEBHOOK_RETRY_MS);
-  return unsignedStatus(url, attemptsLeft - 1);
+  return unsignedStatus(url, deadline);
 }
 
 function webhookVerdict(status) {
@@ -110,7 +111,7 @@ function webhookVerdict(status) {
     return "  It is reachable, and turns away unsigned requests (401).";
   }
   if (status === null) {
-    return "  No answer yet. A new tunnel name can take a minute to resolve; Convex retries meanwhile.";
+    return "  No answer after three minutes. Check `docker compose logs tunnel`; Convex retries meanwhile.";
   }
   return `  It answered ${status}, not the expected 401. Check n8n/.env and \`docker compose logs n8n\`.`;
 }
@@ -182,7 +183,9 @@ console.log(
 );
 if (tunnel) {
   const webhook = `${tunnel}/webhook/lendloop/request-events`;
-  console.log("Waiting for the public webhook to answer…");
+  console.log(
+    "Waiting for the public webhook to answer (a new tunnel name takes about a minute)…"
+  );
   console.log(webhookVerdict(await unsignedStatus(webhook)));
   console.log(
     `\nPoint Convex at the webhook (the tunnel URL changes when the tunnel restarts):\n\n  npx convex env set N8N_REQUEST_WEBHOOK_URL ${webhook}\n`
