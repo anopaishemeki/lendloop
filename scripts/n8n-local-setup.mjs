@@ -26,7 +26,7 @@ const WORKFLOW_IDS = {
 // cloudflared also logs https://api.trycloudflare.com when a request fails.
 const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/gu;
 // A new quick-tunnel name takes a minute or more to appear in DNS.
-const WEBHOOK_ATTEMPTS = 60;
+const WEBHOOK_WAIT_MS = 180_000;
 const WEBHOOK_RETRY_MS = 3000;
 const WEBHOOK_TIMEOUT_MS = 10_000;
 const NOISE =
@@ -90,7 +90,7 @@ function prepared(filePath) {
  * resolves, the gateway forwards, and the published workflow is listening.
  * Returns the last status seen (null if nothing ever answered).
  */
-async function unsignedStatus(url, attemptsLeft = WEBHOOK_ATTEMPTS) {
+async function unsignedStatus(url, deadline = Date.now() + WEBHOOK_WAIT_MS) {
   // A rejected fetch means DNS for a new quick tunnel is not live yet, or the
   // request timed out.
   const status = await fetch(url, {
@@ -101,9 +101,9 @@ async function unsignedStatus(url, attemptsLeft = WEBHOOK_ATTEMPTS) {
     (res) => res.status,
     () => null
   );
-  if (status === 401 || attemptsLeft <= 1) return status;
+  if (status === 401 || Date.now() >= deadline) return status;
   await sleep(WEBHOOK_RETRY_MS);
-  return unsignedStatus(url, attemptsLeft - 1);
+  return unsignedStatus(url, deadline);
 }
 
 function webhookVerdict(status) {
