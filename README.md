@@ -504,7 +504,7 @@ The brief allows LLMs for writing code, and I used one throughout. LendLoop was 
 
 - **The agent** wrote most of the code, tests and documentation, and ran the checks.
 - **I** set the scope and priorities, chose between the options it proposed, created the Clerk, Convex, n8n, Resend and Vercel accounts and set their secrets, and tested the app by hand in the browser.
-- **Every change** went through its own branch and pull request (47 so far): lint, strict type-checking, the test suite and CI, plus an automated code review and a simplification pass before merging.
+- **Every change** went through its own branch and pull request (48 so far): lint, strict type-checking, the test suite and CI, plus an automated code review and a simplification pass before merging.
 - [`CLAUDE.md`](CLAUDE.md) holds the standing instructions the agent works from.
 - Commits and pull requests carry no per-change attribution lines. This section is the disclosure instead.
 
