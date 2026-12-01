@@ -245,7 +245,7 @@ docker compose up -d                      # n8n at http://localhost:5678, plus a
 RESEND_API_KEY=re_... npm run setup:n8n   # import, link and publish the three workflows
 ```
 
-The last command waits until the public webhook answers, then prints the `npx convex env set N8N_REQUEST_WEBHOOK_URL …` line to run. That is the whole setup: request a tool in the app and the owner is emailed.
+The last command waits until the public webhook answers (about a minute for a new tunnel), then prints the `npx convex env set N8N_REQUEST_WEBHOOK_URL …` line to run. That is the whole setup: request a tool in the app and the owner is emailed.
 
 - Without a Resend key, leave `RESEND_API_KEY` out. Events are still signed, delivered and verified; only the send fails, and the app shows it as a failed delivery.
 - The tunnel reaches n8n's production webhooks only (`n8n/Caddyfile`); the editor stays on localhost.
