@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { workflowFiles } from "./sync-n8n-snippets.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -24,6 +25,8 @@ const WORKFLOW_IDS = {
 };
 // cloudflared also logs https://api.trycloudflare.com when a request fails.
 const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/gu;
+const WEBHOOK_ATTEMPTS = 30;
+const WEBHOOK_RETRY_MS = 3000;
 const NOISE =
   /Error tracking disabled|license SDK|restart n8n|will not take effect/u;
 
@@ -78,6 +81,22 @@ function prepared(filePath) {
     }
   }
   return { file, id, workflow };
+}
+
+/**
+ * True once an unsigned POST gets the workflow's 401: the tunnel's DNS name
+ * resolves, the gateway forwards, and the published workflow is listening.
+ */
+async function rejectsUnsigned(url, attemptsLeft = WEBHOOK_ATTEMPTS) {
+  if (attemptsLeft === 0) return false;
+  // A rejected fetch means DNS for a new quick tunnel is not live yet.
+  const status = await fetch(url, { body: "{}", method: "POST" }).then(
+    (res) => res.status,
+    () => null
+  );
+  if (status === 401) return true;
+  await sleep(WEBHOOK_RETRY_MS);
+  return rejectsUnsigned(url, attemptsLeft - 1);
 }
 
 const workflows = workflowFiles().map(prepared);
@@ -146,8 +165,15 @@ console.log(
   "\nDone. Editor: http://localhost:5678 (create the owner account on first visit)."
 );
 if (tunnel) {
+  const webhook = `${tunnel}/webhook/lendloop/request-events`;
+  console.log("Waiting for the public webhook to answer…");
   console.log(
-    `\nPoint Convex at the webhook (the tunnel URL changes when the tunnel restarts):\n\n  npx convex env set N8N_REQUEST_WEBHOOK_URL ${tunnel}/webhook/lendloop/request-events\n`
+    (await rejectsUnsigned(webhook))
+      ? "  It is reachable, and turns away unsigned requests (401)."
+      : "  No answer yet. A new tunnel name can take a minute to resolve; Convex retries meanwhile."
+  );
+  console.log(
+    `\nPoint Convex at the webhook (the tunnel URL changes when the tunnel restarts):\n\n  npx convex env set N8N_REQUEST_WEBHOOK_URL ${webhook}\n`
   );
 } else {
   console.log(
