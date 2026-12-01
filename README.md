@@ -28,20 +28,20 @@ A neighborhood tool-lending board. Neighbors list tools they're happy to lend, r
 
 **Live demo:** <https://lendloop-iota.vercel.app>. Sign up with any email address to use it as a neighbor. The demo admin login is in the submission email.
 
-**Automation on the live demo:** the demo's n8n Cloud trial has ended, so the live site currently records notifications as failed instead of sending them. To watch the automation run, start n8n locally with the three Docker commands in [Local setup, step 5](#5-n8n-docker).
+**Automation on the live demo:** the demo's n8n Cloud trial has ended, so the live site currently records notifications as failed instead of sending them. To watch the automation run, follow [Local setup](#local-setup) with your own Clerk and Convex projects; n8n is three commands in [step 5](#5-n8n-docker).
 
 | | |
 |---|---|
-| ![The public landing page](docs/screenshots/landing.png) Public page: tagline, sign-in, and a read-only list of available tools | ![The board of all tools](docs/screenshots/board.png) All tools, with availability and a category filter |
-| ![Incoming requests with automation history](docs/screenshots/incoming.png) Incoming requests; each loan shows its recent automation | ![The admin loans table](docs/screenshots/admin-loans.png) Admin: every loan, with filters |
+| ![The public landing page](docs/screenshots/landing.png)<br>Public page: tagline, sign-in, and a read-only list of available tools | ![The board of all tools](docs/screenshots/board.png)<br>All tools, with availability and a category filter |
+| ![Incoming requests with automation history](docs/screenshots/incoming.png)<br>Incoming requests; each loan shows its recent automation | ![The admin loans table](docs/screenshots/admin-loans.png)<br>Admin: every loan, with filters |
 
-**Read these first.** The assignment's core is about 850 lines of Convex and three workflow files:
+**Read these first.** These files are the spine of the assignment: about 900 lines of Convex and three workflow files.
 
 | # | File | What it shows |
 |---|---|---|
 | 1 | [`convex/auth.ts`](convex/auth.ts) | The guards every query and mutation starts with: role-based access enforced in Convex, not the UI |
 | 2 | [`convex/lib/loans.ts`](convex/lib/loans.ts) | The loan state machine. The only place a status changes, and where each change queues its notification |
-| 3 | [`convex/notifications.ts`](convex/notifications.ts), [`convex/lib/hmac.ts`](convex/lib/hmac.ts) | Convex → n8n: the outbox, retries, and HMAC signing of a minimal payload |
+| 3 | [`convex/lib/notifications.ts`](convex/lib/notifications.ts), [`convex/notifications.ts`](convex/notifications.ts), [`convex/lib/hmac.ts`](convex/lib/hmac.ts) | Convex → n8n: the outbox, retries, and HMAC signing of a minimal payload |
 | 4 | [`convex/http.ts`](convex/http.ts), [`convex/reminders.ts`](convex/reminders.ts) | n8n → Convex: signed endpoints, single-use signatures, and the idempotent reminder write-back |
 | 5 | [`n8n/workflows/`](n8n/workflows), [`n8n/README.md`](n8n/README.md) | The three exported workflows: request notifications, overdue reminders, and the error handler |
 
@@ -81,8 +81,8 @@ Everything in the table above is the assignment. The rest was added on top and i
 | Listing reports | Gives "admin removes any listing" a way to hear about a bad listing | `convex/reports.ts` |
 | Per-user rate limits | Each request emails a neighbor, so unbounded requests would be a spam channel | `convex/lib/limits.ts` |
 | Ops alerts sent from Convex | Failures still reach someone when n8n itself is down | `convex/alerts.ts` |
-| Demo data and maintenance commands | A populated demo, and fixes that need no database console | `convex/seed.ts`, `convex/migrations.ts` |
-| End-to-end tests, a static landing page, security headers, privacy-preserving analytics | Production habits | `tests/e2e/`, `src/lib/security-headers.ts`, `src/components/site-analytics.tsx` |
+| Demo data and maintenance commands | A populated demo, and fixes that need no database console | `convex/seed.ts`, [Maintenance commands](#maintenance-commands) |
+| End-to-end tests, security headers, privacy-preserving analytics | Production habits | `tests/e2e/`, `src/lib/security-headers.ts`, `src/components/site-analytics.tsx` |
 
 ## Features
 
@@ -99,7 +99,7 @@ Everything in the table above is the assignment. The rest was added on top and i
   - Owners approve, decline, mark returned or cancel.
   - Borrowers withdraw a request or cancel before the loan starts.
   - Each loan shows its recent automation, e.g. "Overdue reminder sent to you 2 days ago" (bonus feature).
-- **Admin portal** (`/admin`): its own layout with a sidebar, and one page per job. The brief asks for three powers (remove any listing, view all loans, mark Trusted Lenders); they are on the Listings, Loans and Neighbors pages. The other pages are beyond the brief:
+- **Admin portal** (`/admin`): its own layout with a sidebar, and one page per job. Listings, Loans and Neighbors carry the brief's three admin powers; the other pages are beyond the brief:
   - **Overview:** neighbors, live listings, open reports, pending loans, overdue loans and failed notifications, each linking to the page that deals with it; loans by status; automation health; the latest loans.
   - **Loans:** every loan, filterable by status (including overdue; the overview cards link here pre-filtered), the borrowed tool's name, its category and its condition, in any combination and kept in the URL. Loans keep a copy of their tool's name, category and condition so these filters page on the server; editing a tool updates its loans, and `npx convex run migrations:backfillToolCopies` fills loans and reports made before the copy existed.
   - **Listings:** every live listing with its category, condition, lender and availability. Search by name and filter by category and condition, in any combination (kept in the URL, so filtered views can be linked); remove any listing. Availability isn't a filter: it's derived from each tool's loans and today's date, not stored, so it can't be paged through on the server.
