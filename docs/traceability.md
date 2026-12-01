@@ -109,6 +109,7 @@ PR numbers refer to https://github.com/anopaishemeki/lendloop/pulls?q=is%3Amerge
 | Q-07 | Works on self-hosted n8n 1.x as well as n8n Cloud | Code nodes avoid n8n 2-only globals; settings fall back to environment variables | T (settings fallback suite), L (self-hosted 1.123 and Cloud 2.45) | #9 | ✅ |
 | Q-08 | End-to-end tests | Playwright with `@clerk/testing`: the full lending, reporting and admin flow | E, L (CI run) | #25 | ⚠️ Manual runs only: staging is also the live demo's backend |
 | Q-09 | Documentation | README (with a requirements checklist), `n8n/README.md`, `CLAUDE.md`, this matrix | M | #8, #37 | ✅ |
+| Q-10 | Browser security headers | Content-Security-Policy limited to the app, Clerk and Convex, plus nosniff, frame, referrer and permissions headers (`src/lib/security-headers.ts`, `next.config.ts`) | T ("limits scripts to the app…"), L (browser run with no violations) | #42 | ✅ |
 
 ## 4. Known limitations
 
