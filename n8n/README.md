@@ -104,7 +104,7 @@ Points to know:
 
 ## Compatibility
 
-The workflows run on n8n 1.x as well as newer releases (tested on n8n Cloud 2.45, the pinned 2.43.8 image and self-hosted 1.123):
+The workflows run on n8n 1.x as well as newer releases (tested on n8n Cloud 2.45 and 3.4, the pinned 2.43.8 image and self-hosted 1.123):
 - Code nodes lack several Node globals, including `URL`, `URLSearchParams`, `fetch` and `structuredClone`, so the Code nodes don't use them. `tests/unit/n8n-workflows.test.ts` runs each node in a sandbox with only the globals n8n provides, and `require` limited to `NODE_FUNCTION_ALLOW_BUILTIN`, so a node that relies on anything else fails its tests.
 - A full text HTTP response goes to `data` by default on 1.x, so **Fetch overdue loans** names its output field `body` explicitly.
 

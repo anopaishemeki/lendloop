@@ -28,7 +28,7 @@ A neighborhood tool-lending board. Neighbors list tools they're happy to lend, r
 
 **Live demo:** <https://lendloop-iota.vercel.app>. Sign up with any email address to use it as a neighbor. The demo admin login is in the submission email.
 
-**Automation on the live demo:** the demo's n8n Cloud trial has ended, so the live site currently records notifications as failed instead of sending them. To watch the automation run, follow [Local setup](#local-setup) with your own Clerk and Convex projects; n8n is three commands in [step 5](#5-n8n-docker).
+**Automation on the live demo** runs on n8n Cloud: request a tool and its owner is emailed, and overdue loans get a reminder each day. To run it all yourself, follow [Local setup](#local-setup) with your own Clerk and Convex projects; n8n is three commands in [step 5](#5-n8n-docker).
 
 | | |
 |---|---|
@@ -453,7 +453,7 @@ There are two roles:
 - CI (the `e2e` job in `.github/workflows/ci.yml`) runs them on manual runs only (Actions → CI → Run workflow), after the checks pass, one at a time. Staging is also the live demo's backend, so automatic runs would fill the demo with test loans; `npx convex run seed:removeE2E` clears what a run leaves behind (its loan, emails and report history). It needs the `E2E_CLERK_SECRET_KEY` and `E2E_CLERK_PUBLISHABLE_KEY` secrets and the `E2E_CONVEX_URL` variable (skipped until `E2E_CONVEX_URL` is set); with an `E2E_CONVEX_DEPLOY_KEY` secret it first pushes the commit's functions to staging.
 - The `/admin` redirect check needs the Clerk `metadata` session claim on the instance under test.
 
-**Verified against live services** (n8n Cloud 2.45 and self-hosted n8n 1.123, Resend with a verified domain, the Clerk dev instance):
+**Verified against live services** (n8n Cloud 2.45 and 3.4, and self-hosted n8n 1.123, Resend with a verified domain, the Clerk dev instance):
 - request, approve, decline, cancel and return events reach n8n signed, are verified, and arrive as HTML emails; a wrong signature gets 401
 - the reminder run fetches the signed overdue list, emails once and writes back once per loan per day
 - failed runs email `OPS_ALERT_EMAIL` through the error workflow
