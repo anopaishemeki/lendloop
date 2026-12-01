@@ -4,7 +4,7 @@ A neighborhood tool-lending board. Neighbors list tools they're happy to lend, r
 
 *Borrow what you need. Lend what you don't.*
 
-**Stack:** Next.js 16 (App Router), strict TypeScript, Clerk, Convex, n8n (Cloud, or self-hosted with the included `docker-compose.yml`), Resend (user email through n8n; ops alerts from Convex).
+**Stack:** Next.js 16 (App Router), strict TypeScript, Clerk, Convex, n8n (self-hosted with the included `docker-compose.yml`, or n8n Cloud), Resend (user email through n8n; ops alerts from Convex).
 
 ## Contents
 
@@ -137,7 +137,9 @@ flowchart LR
 
 Prerequisites:
 - Node 22+ and npm
-- accounts on Clerk, Convex, n8n Cloud (the trial is fine) and Resend
+- Docker, for n8n (or an n8n Cloud account instead)
+- accounts on Clerk and Convex, both free
+- optionally a Resend account, to see the emails arrive; everything else works without one
 
 ### 1. Install
 
@@ -183,8 +185,7 @@ npx convex env set NEXT_PUBLIC_CLERK_FRONTEND_API_URL https://<your-app>.clerk.a
 npx convex env set APP_URL http://localhost:3000
 npx convex env set N8N_OUTBOUND_SECRET <random hex>
 npx convex env set N8N_INBOUND_SECRET <different random hex>
-# after step 5:
-npx convex env set N8N_REQUEST_WEBHOOK_URL https://<instance>.app.n8n.cloud/webhook/lendloop/request-events
+# N8N_REQUEST_WEBHOOK_URL comes from step 5
 ```
 
 Generate each secret with:
@@ -201,13 +202,19 @@ Keep `npx convex dev` running while you develop.
 npm run dev   # http://localhost:3000
 ```
 
-### 5. n8n Cloud
+### 5. n8n (Docker)
 
-Follow [`n8n/README.md`](n8n/README.md). It covers:
-- the five settings and the Resend credential
-- importing the three workflows and linking the error workflow
-- copying the **production** webhook URL into the Convex env variable `N8N_REQUEST_WEBHOOK_URL`
-- running n8n locally with `docker compose` instead of n8n Cloud
+```bash
+cp n8n/.env.example n8n/.env              # Convex site URL, the two secrets from step 3, sender, alert address
+docker compose up -d                      # n8n at http://localhost:5678, plus a tunnel for its webhooks
+RESEND_API_KEY=re_... npm run n8n:setup   # import, link and publish the three workflows
+```
+
+The last command prints the `npx convex env set N8N_REQUEST_WEBHOOK_URL …` line to run. That is the whole setup: request a tool in the app and the owner is emailed.
+
+- Without a Resend key, leave `RESEND_API_KEY` out. Events are still signed, delivered and verified; only the send fails, and the app shows it as a failed delivery.
+- The tunnel reaches n8n's production webhooks only (`n8n/Caddyfile`); the editor stays on localhost.
+- [`n8n/README.md`](n8n/README.md) explains what the script does, how to build the workflows by hand, and how to use **n8n Cloud** instead.
 
 ### 6. Make yourself admin
 
@@ -417,6 +424,7 @@ There are two roles:
 - failed runs email `OPS_ALERT_EMAIL` through the error workflow
 - the admin portal in a signed-in browser, and a non-admin opening `/admin` being redirected to `/tools` (Clerk session claim set)
 - the reminder schedule on n8n Cloud (hourly 08:00-17:00 UTC) and Convex's ops alert settings
+- the Docker setup (n8n 2.43.8) from an empty volume: `npm run n8n:setup` imports, links and publishes the workflows and can be run twice; through the public tunnel a signed event is accepted, a wrong signature gets 401, and the editor, REST API and test webhooks get 404
 
 The steps in [`n8n/README.md#testing-an-import`](n8n/README.md#testing-an-import) repeat these on a new instance.
 
@@ -479,11 +487,12 @@ convex/
 n8n/
   workflows/*.json        exported workflows (no credentials)
   snippets/               shared Code-node code (settings, email layout), synced by npm run sync:n8n
+  Caddyfile               gateway for the local tunnel: forwards /webhook/* only
   README.md               import guide and node-by-node configuration
 tests/unit/               route rules and n8n Code-node tests
 tests/e2e/                Playwright end-to-end specs (lending flow, reports, public page)
 scripts/check-n8n-exports.mjs, sync-n8n-snippets.mjs
-docker-compose.yml        optional local n8n
+docker-compose.yml        local n8n, with a webhook-only gateway and a tunnel
 ```
 
 ## Scripts
@@ -497,6 +506,7 @@ docker-compose.yml        optional local n8n
 | `npm run test:e2e` | Playwright end-to-end tests (see **End-to-end tests**) |
 | `npm run check:n8n` | Scan workflow exports for secrets and credential IDs |
 | `npm run sync:n8n` | Copy shared Code-node snippets (`n8n/snippets/`) into the workflow exports |
+| `npm run n8n:setup` | Set up the local Docker n8n: import, link and publish the workflows (`RESEND_API_KEY=…` to send email) |
 | `npm run build` | Production build |
 
 ## Maintenance commands
