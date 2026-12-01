@@ -18,7 +18,7 @@ PR numbers refer to https://github.com/anopaishemeki/lendloop/pulls?q=is%3Amerge
 
 | ID | Requirement | Implementation | Verified by | PRs | Status |
 |---|---|---|---|---|---|
-| R-01 | Company name LendLoop and a short tagline | `src/app/page.tsx` ("Borrow what you need. Lend what you don't.") | E (`public.spec.ts`), M | #2, #10 | ✅ |
+| R-01 | Company name LendLoop and a short tagline | `src/app/page.tsx` ("One neighborhood. One toolbox.") | E (`public.spec.ts`), M | #2, #10 | ✅ |
 | R-02 | Read-only list of available tools from Convex, name and category only, no owner details | `tools.listPublic`; its `returns` validator allows only `{name, category}` | T (`tools.test.ts`: "exposes only name and category of available, listed tools") | #2 | ✅ |
 | R-03 | "Sign in to lend or borrow" button wired to Clerk | Link on `/` to `/sign-in?redirect_url=/tools`, landing on `/tools` | E ("the landing page is public and invites sign-in"), M | #2, #15 | ✅ |
 

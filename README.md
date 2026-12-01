@@ -2,7 +2,7 @@
 
 A neighborhood tool-lending board. Neighbors list tools they're happy to lend, request to borrow each other's tools for a date range, and get notified by email. n8n handles request notifications and hourly overdue reminders.
 
-*Borrow what you need. Lend what you don't.*
+*One neighborhood. One toolbox.*
 
 **Stack:** Next.js 16 (App Router), strict TypeScript, Clerk, Convex, n8n (self-hosted with the included `docker-compose.yml`, or n8n Cloud), Resend (user email through n8n; ops alerts from Convex).
 
