@@ -1,12 +1,12 @@
-# Optional: run n8n locally instead of n8n Cloud, for development only.
-# See n8n/README.md for what changes between instances.
+# Local n8n for LendLoop, with a public address for its webhooks.
 #
-#   cp n8n/.env.example n8n/.env   # fill in the values
-#   docker compose up -d           # editor at http://localhost:5678
+#   cp n8n/.env.example n8n/.env              # fill in the values
+#   docker compose up -d                      # editor at http://localhost:5678
+#   RESEND_API_KEY=re_... npm run n8n:setup   # import, link and publish the workflows
 #
-# Convex runs in the cloud, so it must reach this instance over the internet to
-# deliver request events: tunnel only the /webhook/ path to port 5678 and set
-# WEBHOOK_URL to the tunnel URL. The reminders workflow only makes outbound calls.
+# Convex runs in the cloud, so it needs a public URL to deliver request events.
+# `tunnel` provides one, and `gateway` makes sure it reaches production webhooks
+# only. The reminders workflow only makes outbound calls. See n8n/README.md.
 
 services:
   n8n:
@@ -29,6 +29,25 @@ services:
       N8N_DIAGNOSTICS_ENABLED: "false"
     volumes:
       - n8n_data:/home/node/.n8n
+
+  # Forwards /webhook/* to n8n and answers 404 for everything else, so the
+  # tunnel never exposes the editor, the REST API or test webhooks.
+  gateway:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    volumes:
+      - ./n8n/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - n8n
+
+  # A Cloudflare quick tunnel: no account, and a new *.trycloudflare.com URL
+  # each time it starts (`docker compose logs tunnel`). For development only.
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://gateway:8080
+    depends_on:
+      - gateway
 
 volumes:
   n8n_data:

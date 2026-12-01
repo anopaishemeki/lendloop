@@ -1,0 +1,11 @@
+# The only part of n8n the tunnel can reach: production webhooks. The editor,
+# REST API and test webhooks stay on the loopback port.
+:8080 {
+	@webhook path /webhook/*
+	handle @webhook {
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond 404
+	}
+}
