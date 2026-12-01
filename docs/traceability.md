@@ -111,6 +111,7 @@ PR numbers refer to https://github.com/anopaishemeki/lendloop/pulls?q=is%3Amerge
 | Q-08 | End-to-end tests | Playwright with `@clerk/testing`: the full lending, reporting and admin flow | E, L (CI run) | #25 | ⚠️ Manual runs only: staging is also the live demo's backend |
 | Q-09 | Documentation | README (with a requirements checklist), `n8n/README.md`, `CLAUDE.md`, this matrix | M | #8, #37 | ✅ |
 | Q-10 | Browser security headers | Content-Security-Policy limited to the app, Clerk and Convex, plus nosniff, frame, referrer and permissions headers (`src/lib/security-headers.ts`, `next.config.ts`) | T ("limits scripts to the app…"), L (browser run with no violations) | #42 | ✅ |
+| Q-11 | Reviewer quick start | README opens with the demo link, screenshots, a five-step code tour and a table separating the brief from the extras | M | #44 | ✅ |
 
 ## 4. Known limitations
 
