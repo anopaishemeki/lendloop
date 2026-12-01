@@ -2,7 +2,7 @@
 #
 #   cp n8n/.env.example n8n/.env              # fill in the values
 #   docker compose up -d                      # editor at http://localhost:5678
-#   RESEND_API_KEY=re_... npm run n8n:setup   # import, link and publish the workflows
+#   RESEND_API_KEY=re_... npm run setup:n8n   # import, link and publish the workflows
 #
 # Convex runs in the cloud, so it needs a public URL to deliver request events.
 # `tunnel` provides one, and `gateway` makes sure it reaches production webhooks

@@ -17,7 +17,7 @@ Everything else is in the JSON.
 
 ## What you enter by hand
 
-With Docker, you only fill in the five values below in `n8n/.env`; [`npm run n8n:setup`](#run-n8n-with-docker) does the rest of this section. On n8n Cloud you do all of it in the editor.
+With Docker, you only fill in the five values below in `n8n/.env`; [`npm run setup:n8n`](#run-n8n-with-docker) does the rest of this section. On n8n Cloud you do all of it in the editor.
 
 ### Values to set in n8n
 
@@ -70,10 +70,10 @@ Error-workflow IDs are specific to each instance, so they can't be stored in the
 ```bash
 cp n8n/.env.example n8n/.env              # the five settings from the table above
 docker compose up -d                      # editor at http://localhost:5678 (loopback only)
-RESEND_API_KEY=re_... npm run n8n:setup   # import, link and publish the workflows
+RESEND_API_KEY=re_... npm run setup:n8n   # import, link and publish the workflows
 ```
 
-`npm run n8n:setup` (`scripts/n8n-local-setup.mjs`) does what the sections above describe by hand, and can be run again at any time:
+`npm run setup:n8n` (`scripts/n8n-local-setup.mjs`) does what the sections above describe by hand, and can be run again at any time:
 - creates the `Resend API` credential from `RESEND_API_KEY` (n8n stores it encrypted in its data volume; the key is not written to `n8n/.env`, because Code nodes can read the container environment)
 - imports the three workflows, links the credential and sets **LendLoop - Error handler** as the error workflow of the other two
 - publishes all three and restarts n8n so they start listening
@@ -84,7 +84,7 @@ Without `RESEND_API_KEY` it still sets everything up, with a placeholder key: si
 The exports in `workflows/` are untouched. The script adds the IDs that tie the workflows to each other and to the credential to temporary copies.
 
 **How Convex reaches the webhook.** Convex runs in the cloud, so the compose file adds two small services:
-- `tunnel` is a Cloudflare quick tunnel. It needs no account and gets a new `*.trycloudflare.com` URL each time it starts, so after a restart run `npm run n8n:setup` (or `docker compose logs tunnel`) and set `N8N_REQUEST_WEBHOOK_URL` again. It is for development only.
+- `tunnel` is a Cloudflare quick tunnel. It needs no account and gets a new `*.trycloudflare.com` URL each time it starts, so after a restart run `npm run setup:n8n` (or `docker compose logs tunnel`) and set `N8N_REQUEST_WEBHOOK_URL` again. It is for development only.
 - `gateway` (Caddy, `n8n/Caddyfile`) sits between the tunnel and n8n and forwards only `/webhook/*`. The editor, the REST API and test webhooks answer 404 from the internet and stay on the loopback port.
 
 The reminders workflow only makes outbound calls, so it needs neither.
@@ -92,9 +92,7 @@ The reminders workflow only makes outbound calls, so it needs neither.
 Points to know:
 - **No Variables on community edition.** The settings come from the environment instead. To allow that, the compose file sets `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, so it deliberately doesn't set n8n's own encryption key in the environment.
 - **Code nodes need `crypto`.** The compose file sets `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
-- **n8n 1.x differences.** The workflows run on 1.x as well as newer releases (tested on self-hosted 1.123):
-  - Code nodes lack several Node globals, including `URL`, `URLSearchParams`, `fetch` and `structuredClone`, so the Code nodes don't use them. `tests/unit/n8n-workflows.test.ts` runs each node in a sandbox with only the globals n8n provides, and `require` limited to `NODE_FUNCTION_ALLOW_BUILTIN`, so a node that relies on anything else fails its tests.
-  - A full text HTTP response goes to `data` by default on 1.x, so **Fetch overdue loans** names its output field `body` explicitly.
+- **The setup script needs the pinned n8n 2.x image:** it uses the `publish:workflow` CLI command. The workflows themselves also run on 1.x (see [Compatibility](#compatibility)).
 
 ## Use n8n Cloud instead
 
@@ -103,6 +101,12 @@ Points to know:
 3. In each imported workflow, check that the Resend HTTP Request nodes use the `Resend API` credential.
 4. Set the error workflow on Request notifications and Overdue reminders.
 5. Activate all three workflows. Copy the production webhook URL into Convex as described above.
+
+## Compatibility
+
+The workflows run on n8n 1.x as well as newer releases (tested on n8n Cloud 2.45, the pinned 2.43.8 image and self-hosted 1.123):
+- Code nodes lack several Node globals, including `URL`, `URLSearchParams`, `fetch` and `structuredClone`, so the Code nodes don't use them. `tests/unit/n8n-workflows.test.ts` runs each node in a sandbox with only the globals n8n provides, and `require` limited to `NODE_FUNCTION_ALLOW_BUILTIN`, so a node that relies on anything else fails its tests.
+- A full text HTTP response goes to `data` by default on 1.x, so **Fetch overdue loans** names its output field `body` explicitly.
 
 ## Node-by-node configuration
 

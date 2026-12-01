@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-LendLoop is a neighborhood tool-lending board: Next.js 16 (App Router), strict TypeScript, Clerk, Convex, n8n (Cloud; self-hosted also works) and Resend (user email sent from n8n; ops alerts sent from Convex). `README.md` holds the full spec and design decisions; `n8n/README.md` covers workflow import and node-by-node configuration.
+LendLoop is a neighborhood tool-lending board: Next.js 16 (App Router), strict TypeScript, Clerk, Convex, n8n (self-hosted with `docker-compose.yml`; n8n Cloud also works) and Resend (user email sent from n8n; ops alerts sent from Convex). `README.md` holds the full spec and design decisions; `n8n/README.md` covers workflow import and node-by-node configuration.
 
 ## Working rules
 
@@ -31,7 +31,7 @@ npx vitest run convex/loans.test.ts        # single file
 npx vitest run convex/loans.test.ts -t "approve"   # single test by name
 npm run check:n8n           # scan n8n/workflows/*.json for secrets and credential IDs
 npm run sync:n8n            # copy n8n/snippets/*.js into the Code nodes that mark them
-docker compose up -d && npm run n8n:setup   # local n8n: import, link and publish the workflows (RESEND_API_KEY=… to send)
+docker compose up -d && npm run setup:n8n   # local n8n: import, link and publish the workflows (RESEND_API_KEY=… to send)
 npx convex run notifications:redriveFailed # resend failed n8n notification events
 npx convex run seed:demo    # demo data (seed:removeDemo undoes it; seed:removeE2E clears e2e leftovers)
 npx convex run loans:setNote '{"loanId":"…","note":"…"}'   # correct a loan note (no in-app edit)
