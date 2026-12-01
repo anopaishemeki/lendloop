@@ -1,28 +1,29 @@
-// Sets up the local n8n from docker-compose.yml in one step: imports the three
+// Sets up the local n8n from docker-compose.yml in one step: imports the
 // workflows, links the error workflow and the Resend credential, publishes them
 // and prints the public webhook URL. Safe to run again.
 //
-//   RESEND_API_KEY=re_... npm run n8n:setup
+//   RESEND_API_KEY=re_... npm run setup:n8n
 //
 // The exports in n8n/workflows stay instance-agnostic: the IDs that tie the
 // workflows to each other and to the credential are added to temporary copies.
+// Needs the pinned n8n 2.x image (`publish:workflow` is a 2.x command).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { workflowFiles } from "./sync-n8n-snippets.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const WORKFLOW_DIR = path.join(ROOT, "n8n", "workflows");
 const STAGING = "/tmp/lendloop-setup";
 const CREDENTIAL = { id: "lendloopResendApi01", name: "Resend API" };
 const ERROR_HANDLER = "lendloopErrorHandle";
-// Imported in this order: the other two point at the error handler.
-const WORKFLOWS = [
-  { file: "lendloop-error-handler.json", id: ERROR_HANDLER },
-  { file: "lendloop-request-notifications.json", id: "lendloopRequestNote" },
-  { file: "lendloop-overdue-reminders.json", id: "lendloopOverdueRemi" },
-];
-const TUNNEL_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/u;
+const WORKFLOW_IDS = {
+  "lendloop-error-handler.json": ERROR_HANDLER,
+  "lendloop-overdue-reminders.json": "lendloopOverdueRemi",
+  "lendloop-request-notifications.json": "lendloopRequestNote",
+};
+// cloudflared also logs https://api.trycloudflare.com when a request fails.
+const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/gu;
 const NOISE =
   /Error tracking disabled|license SDK|restart n8n|will not take effect/u;
 
@@ -44,11 +45,31 @@ const n8n = (...args) => compose(["exec", "-T", "n8n", "n8n", ...args]);
 const asRoot = (...args) =>
   compose(["exec", "-T", "-u", "root", "n8n", ...args], { quiet: true });
 
+function credentialExists() {
+  try {
+    const out = compose(
+      [
+        "exec",
+        "-T",
+        "n8n",
+        "n8n",
+        "export:credentials",
+        `--id=${CREDENTIAL.id}`,
+      ],
+      { quiet: true }
+    );
+    return out.includes(CREDENTIAL.id);
+  } catch {
+    return false;
+  }
+}
+
 /** Instance-specific copy of an export: fixed IDs so the pieces link up. */
-function prepared({ file, id }) {
-  const workflow = JSON.parse(
-    readFileSync(path.join(WORKFLOW_DIR, file), "utf8")
-  );
+function prepared(filePath) {
+  const file = path.basename(filePath);
+  const id = WORKFLOW_IDS[file];
+  if (!id) throw new Error(`${file} has no ID in WORKFLOW_IDS; add one.`);
+  const workflow = JSON.parse(readFileSync(filePath, "utf8"));
   workflow.id = id;
   if (id !== ERROR_HANDLER) workflow.settings.errorWorkflow = ERROR_HANDLER;
   for (const node of workflow.nodes) {
@@ -56,37 +77,40 @@ function prepared({ file, id }) {
       node.credentials.httpHeaderAuth.id = CREDENTIAL.id;
     }
   }
-  return workflow;
+  return { file, id, workflow };
 }
 
+const workflows = workflowFiles().map(prepared);
 const apiKey = process.env.RESEND_API_KEY;
+// Without a key, a credential from an earlier run is left as it is.
+const writeCredential = Boolean(apiKey) || !credentialExists();
 if (!apiKey) {
   console.log(
-    "No RESEND_API_KEY given: the workflows are set up with a placeholder key, so\n" +
-      "sends fail (and show as failed in the app) until you run this again with one.\n"
+    writeCredential
+      ? "No RESEND_API_KEY given: the workflows get a placeholder key, so sends fail\n(and show as failed in the app) until you run this again with one.\n"
+      : "No RESEND_API_KEY given: keeping the Resend credential already in n8n.\n"
   );
 }
 
 const staging = mkdtempSync(path.join(tmpdir(), "lendloop-n8n-"));
 try {
-  writeFileSync(
-    path.join(staging, "credential.json"),
-    JSON.stringify([
-      {
-        ...CREDENTIAL,
-        data: {
-          name: "Authorization",
-          value: `Bearer ${apiKey ?? "re_not_set"}`,
-        },
-        type: "httpHeaderAuth",
-      },
-    ])
-  );
-  for (const workflow of WORKFLOWS) {
+  if (writeCredential) {
     writeFileSync(
-      path.join(staging, workflow.file),
-      JSON.stringify(prepared(workflow))
+      path.join(staging, "credential.json"),
+      JSON.stringify([
+        {
+          ...CREDENTIAL,
+          data: {
+            name: "Authorization",
+            value: `Bearer ${apiKey ?? "re_not_set"}`,
+          },
+          type: "httpHeaderAuth",
+        },
+      ])
     );
+  }
+  for (const { file, workflow } of workflows) {
+    writeFileSync(path.join(staging, file), JSON.stringify(workflow));
   }
 
   console.log("Copying the workflows into the n8n container…");
@@ -95,22 +119,29 @@ try {
   // `docker compose cp` keeps the host's owner, which n8n's user can't read.
   asRoot("chown", "-R", "node:node", STAGING);
   // The key is stored encrypted in n8n's volume; the staged copy is removed below.
-  n8n("import:credentials", `--input=${STAGING}/credential.json`);
-  for (const { file, id } of WORKFLOWS) {
+  if (writeCredential) {
+    n8n("import:credentials", `--input=${STAGING}/credential.json`);
+  }
+  for (const { file, id } of workflows) {
     n8n("import:workflow", `--input=${STAGING}/${file}`);
     n8n("publish:workflow", `--id=${id}`);
   }
 } finally {
   rmSync(staging, { force: true, recursive: true });
-  asRoot("rm", "-rf", STAGING);
+  try {
+    asRoot("rm", "-rf", STAGING);
+  } catch {
+    // The container is gone or Docker is unreachable; the error above says so.
+  }
 }
 
 console.log("Restarting n8n so the published workflows start listening…");
 compose(["restart", "n8n"], { quiet: true });
 
-const tunnel = TUNNEL_URL.exec(
-  compose(["logs", "tunnel"], { quiet: true })
-)?.[0];
+// Logs outlive tunnel restarts, so the newest URL is the live one.
+const tunnel = compose(["logs", "tunnel"], { quiet: true })
+  .match(TUNNEL_URL)
+  ?.at(-1);
 console.log(
   "\nDone. Editor: http://localhost:5678 (create the owner account on first visit)."
 );
