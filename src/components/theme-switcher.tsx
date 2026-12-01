@@ -19,7 +19,7 @@ const THEMES = [
 ] as const;
 
 /**
- * Light, dark or follow the operating system (the default). next-themes keeps
+ * Dark (the default), light or follow the operating system. next-themes keeps
  * the choice in localStorage and sets the `dark` class before first paint.
  */
 export function ThemeSwitcher() {
@@ -38,7 +38,7 @@ export function ThemeSwitcher() {
         <DropdownMenuLabel>Theme</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           onValueChange={setTheme}
-          value={theme ?? "system"}
+          value={theme ?? "dark"}
         >
           {THEMES.map(({ icon: Icon, label, value }) => (
             <DropdownMenuRadioItem key={value} value={value}>
