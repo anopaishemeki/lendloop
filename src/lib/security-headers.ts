@@ -14,16 +14,17 @@ const KEY_PREFIX = /^pk_(?:test|live)_/u;
 
 /** A publishable key is `pk_<env>_` + base64 of the frontend API host + "$". */
 export function clerkFrontendOrigin(publishableKey: string | undefined) {
-  if (!(publishableKey && KEY_PREFIX.test(publishableKey))) return null;
-  const encoded = publishableKey.replace(KEY_PREFIX, "");
+  const encoded = publishableKey?.replace(KEY_PREFIX, "");
+  if (!encoded || encoded === publishableKey) return null;
   const host = Buffer.from(encoded, "base64").toString("utf8");
   return host.endsWith("$") ? `https://${host.slice(0, -1)}` : null;
 }
 
+/** Nothing for a missing or malformed URL, so a bad env value can't break the build. */
 function origins(url: string | undefined) {
-  if (!url) return [];
+  if (!(url && URL.canParse(url))) return [];
   const { host } = new URL(url);
-  // Convex queries go over a websocket, uploads and actions over https.
+  // Convex queries go over a websocket, actions over https.
   return [`https://${host}`, `wss://${host}`];
 }
 

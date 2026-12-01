@@ -68,16 +68,19 @@ describe("contentSecurityPolicy", () => {
     expect(directive(dev, "connect-src")).toContain("ws:");
   });
 
-  test("still builds a closed policy when the keys are missing", () => {
-    const bare = contentSecurityPolicy({
-      clerkPublishableKey: undefined,
-      convexUrl: undefined,
-      dev: false,
-    });
-    expect(directive(bare, "default-src")).toEqual(["'self'"]);
-    expect(bare).not.toContain("undefined");
-    expect(bare).not.toContain("null");
-  });
+  test.each([undefined, "not a url"])(
+    "still builds a closed policy when the Convex URL is %s",
+    (convexUrl) => {
+      const bare = contentSecurityPolicy({
+        clerkPublishableKey: undefined,
+        convexUrl,
+        dev: false,
+      });
+      expect(directive(bare, "default-src")).toEqual(["'self'"]);
+      expect(bare).not.toContain("undefined");
+      expect(bare).not.toContain("null");
+    }
+  );
 });
 
 describe("securityHeaders", () => {
