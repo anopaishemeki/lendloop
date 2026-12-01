@@ -137,7 +137,7 @@ function renderEmail({
       ${body}${detailsHtml}${ctaHtml}
     </td></tr>
     <tr><td style="padding:18px 6px 0;font:13px/1.6 ${SANS};color:${c.muted};text-align:center;">
-      <div style="font:italic 14px/1.6 ${SERIF};color:${c.text};">Borrow what you need. Lend what you don&rsquo;t.</div>
+      <div style="font:italic 14px/1.6 ${SERIF};color:${c.text};">One neighborhood. One toolbox.</div>
       <div>${escapeHtml(footnote || "You’re getting this because you lend or borrow tools on LendLoop.")}</div>
     </td></tr>
   </table>
