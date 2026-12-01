@@ -213,7 +213,7 @@ npm ci
 npx convex dev   # first run: log in, create/select a project; writes CONVEX_DEPLOYMENT and URLs to .env.local
 ```
 
-Then set the deployment variables (full list under [Environment variables](#environment-variables)):
+The first run stops with an error naming `NEXT_PUBLIC_CLERK_FRONTEND_API_URL`, because the auth config needs it. Set the deployment variables (full list under [Environment variables](#environment-variables)) and it carries on:
 
 ```bash
 npx convex env set NEXT_PUBLIC_CLERK_FRONTEND_API_URL https://<your-app>.clerk.accounts.dev
@@ -240,12 +240,12 @@ npm run dev   # http://localhost:3000
 ### 5. n8n (Docker)
 
 ```bash
-cp n8n/.env.example n8n/.env              # Convex site URL, the two secrets from step 3, sender, alert address
+cp n8n/.env.example n8n/.env              # Convex site URL (NEXT_PUBLIC_CONVEX_SITE_URL in .env.local), the two secrets from step 3, sender, alert address
 docker compose up -d                      # n8n at http://localhost:5678, plus a tunnel for its webhooks
 RESEND_API_KEY=re_... npm run setup:n8n   # import, link and publish the three workflows
 ```
 
-The last command prints the `npx convex env set N8N_REQUEST_WEBHOOK_URL …` line to run. That is the whole setup: request a tool in the app and the owner is emailed.
+The last command waits until the public webhook answers, then prints the `npx convex env set N8N_REQUEST_WEBHOOK_URL …` line to run. That is the whole setup: request a tool in the app and the owner is emailed.
 
 - Without a Resend key, leave `RESEND_API_KEY` out. Events are still signed, delivered and verified; only the send fails, and the app shows it as a failed delivery.
 - The tunnel reaches n8n's production webhooks only (`n8n/Caddyfile`); the editor stays on localhost.
@@ -459,6 +459,7 @@ There are two roles:
 - failed runs email `OPS_ALERT_EMAIL` through the error workflow
 - the admin portal in a signed-in browser, and a non-admin opening `/admin` being redirected to `/tools` (Clerk session claim set)
 - the reminder schedule on n8n Cloud (hourly 08:00-17:00 UTC) and Convex's ops alert settings
+- a clean clone of this repository: `npm ci`, the full check suite, a production build, the app running against the dev deployment, and the Docker setup below
 - the Docker setup (n8n 2.43.8) from an empty volume: `npm run setup:n8n` imports, links and publishes the workflows and can be run twice; through the public tunnel a signed event is accepted, a wrong signature gets 401, and the editor, REST API and test webhooks get 404
 
 The steps in [`n8n/README.md#testing-an-import`](n8n/README.md#testing-an-import) repeat these on a new instance.
