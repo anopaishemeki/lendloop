@@ -88,7 +88,7 @@ PR numbers refer to https://github.com/anopaishemeki/lendloop/pulls?q=is%3Amerge
 | X-10 | Ops alerts for failed deliveries and reminders, sent from Convex | `pendingAlerts` rows, emailed in one batch every 5 minutes through Resend (works when n8n is down) | T (`alerts.test.ts`), L (settings configured) | #24 | ✅ |
 | X-11 | Two-week outcomes chart and failure stats | Automation page chart (sent/failed per day, accessible); overview counts failed reminders | T ("counts sent and failed deliveries and reminders per day"), M | #24, #27 | ✅ |
 | X-12 | Overdue reminders scale past 200 loans | Each run takes up to 200, untried before failed, skipping loans already reminded today; hourly runs work through backlogs | T ("a backlog larger than one run" suite) | #20 | ✅ |
-| X-13 | Light, dark and system themes | Theme switcher, Clerk components themed to match | M | #16 | ✅ |
+| X-13 | Dark (the default), light and system themes | Theme switcher, Clerk components themed to match | M | #16 | ✅ |
 | X-14 | Demo data | `seed:demo` / `seed:removeDemo` (8 neighbors, 16 listings, loans in every state, history, reports); sends nothing | T (`seed.test.ts`), L | #26 | ✅ |
 | X-15 | Maintenance commands | `notifications:redriveFailed`, migrations, `loans:setNote`, `reports:setDetails`, `seed:removeE2E` (README "Maintenance commands") | T | #24, #26, #30, #38 | ✅ |
 | X-16 | Favicon and home-screen icon | `src/app/icon.svg`, `src/app/apple-icon.png` | L | #29 | ✅ |
