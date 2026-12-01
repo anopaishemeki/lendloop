@@ -17,7 +17,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
             passed around.
           </blockquote>
           <figcaption className="text-primary-foreground/75 text-sm">
-            Borrow what you need. Lend what you don&apos;t.
+            One neighborhood. One toolbox.
           </figcaption>
         </figure>
         <p className="text-primary-foreground/60 relative text-xs">

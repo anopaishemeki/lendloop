@@ -15,7 +15,7 @@ const fraunces = localFont({
 
 export const metadata: Metadata = {
   description:
-    "A neighborhood tool-lending board. Borrow what you need. Lend what you don't.",
+    "One neighborhood. One toolbox. A board for lending and borrowing tools with the people on your street.",
   title: { default: "LendLoop", template: "%s · LendLoop" },
 };
 

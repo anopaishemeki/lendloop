@@ -7,7 +7,7 @@ test("the landing page is public and invites sign-in", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "Sign in to lend or borrow" })
   ).toBeVisible();
-  await expect(page.getByText("Borrow what you need.").first()).toBeVisible();
+  await expect(page.getByText("One neighborhood.").first()).toBeVisible();
 });
 
 test("signed-out visitors are sent to sign in", async ({ page }) => {
