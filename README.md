@@ -521,8 +521,8 @@ The brief allows LLMs for writing code, and I used one throughout. LendLoop was 
 
 | Event | Script | What it does |
 |---|---|---|
-| `SessionStart` | `session-start.mjs` | Adds the branch and the number of uncommitted files to the agent's context, and warns when the session starts on `main` |
-| `UserPromptSubmit` | `prompt-secrets.mjs` | Blocks a prompt that contains something shaped like a credential, so it never reaches the model or the saved transcript |
+| `SessionStart` | `session-start.mjs` | Warns the agent when a session starts on `main` or without dependencies installed, and says nothing otherwise (Claude Code already supplies the branch and git status) |
+| `UserPromptSubmit` | `prompt-secrets.mjs` | Blocks a prompt that contains a recognisable credential (a vendor's key prefix or a private key), so it is never sent to the model |
 | `PreToolUse` on `Bash` | `guard-bash.mjs` | Denies Bun commands, commits and pushes on `main`, and attribution lines in commits and pull requests |
 | `PreToolUse` on `Edit` and `Write` | `guard-files.mjs` | Denies edits to `.env` files, Convex's generated code and `package-lock.json` |
 | `PostToolUse` on `Edit` and `Write` | `after-edit.mjs` | Formats the file with Biome, copies a changed n8n snippet into the workflow exports, and scans changed exports for secrets. Anything left over goes back to the agent to fix |
@@ -530,11 +530,13 @@ The brief allows LLMs for writing code, and I used one throughout. LendLoop was 
 
 How they are built:
 - **Decisions are pure functions** (`.claude/hooks/rules.mjs`), unit tested in `tests/unit/claude-hooks.test.ts`. The same tests run each script with the JSON event Claude Code sends on stdin and check the answer.
-- **Each hook answers in the format its event defines:** `permissionDecision: "deny"` for `PreToolUse`, `decision: "block"` for `UserPromptSubmit` and `Stop`, and exit code 2 with the reason on stderr for `PostToolUse`.
-- **The `Stop` hook cannot loop.** It always allows a stop when `stop_hook_active` is set, and it skips a working tree it has already passed.
-- **One list of secret patterns** (`scripts/secret-patterns.mjs`) serves both the prompt hook and `npm run check:n8n`.
-- **Hooks guide the agent; they are not the security boundary.** A pattern match on a shell command can be worked around, so nothing depends on a hook alone: CI repeats every check, and access control lives in Convex.
-- **Events left out on purpose.** There is no `PermissionRequest` hook, because approving permission prompts automatically would remove the review a person gives them. `Notification`, `PreCompact`, `SubagentStop` and `SessionEnd` have nothing to enforce in this repository.
+- **Each hook answers in the format its event defines:** `permissionDecision: "deny"` for `PreToolUse`, `decision: "block"` for `UserPromptSubmit` and `Stop`, and exit code 2 with the reason on stderr for `PostToolUse`, where the tool has already run and the message goes back to the agent.
+- **Why hooks and not permission rules.** A `permissions.deny` rule could refuse Bun or a protected file with no script at all. A deny rule only says no, though. A hook's reason tells the agent what to do instead, it can make an exception (`.env.example` stays editable), and it is tested like other code.
+- **The `Stop` hook checks each state of the working tree once.** It always allows a stop when `stop_hook_active` is set, and it saves a fingerprint of the changed files after every run, so neither a passing tree nor a failure the agent cannot fix is checked on every turn.
+- **Hooks that run on every tool call stay cheap.** The shell guard asks git for the branch only when the command commits or pushes, and Biome formats only the file that was edited.
+- **One list of secret patterns** (`scripts/secret-patterns.mjs`) serves both the prompt hook and `npm run check:n8n`. The prompt hook uses only the unmistakable shapes, because a blocked prompt is erased and a false alarm on a pasted hash would cost more than it protects.
+- **Hooks guide the agent; they are not the security boundary.** They match the text of a shell command, which can be worked around and can also misfire: while these hooks were being written, the attribution rule blocked a command that only wrote a file quoting the phrase, and the rule was narrowed. Nothing depends on a hook alone: CI repeats every check, and access control lives in Convex.
+- **No `PermissionRequest` hook.** Approving permission prompts automatically would remove the review a person gives them.
 
 Claude Code runs a project's hooks only after you accept its trust prompt for the folder, and `/hooks` lists them.
 
