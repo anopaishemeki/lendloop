@@ -515,6 +515,29 @@ The brief allows LLMs for writing code, and I used one throughout. LendLoop was 
 - [`CLAUDE.md`](CLAUDE.md) holds the standing instructions the agent works from.
 - Commits and pull requests carry no per-change attribution lines. This section is the disclosure instead.
 
+### Claude Code hooks
+
+`CLAUDE.md` tells the agent the rules, but an instruction can be forgotten halfway through a long task. The rules that matter are therefore also enforced by [hooks](https://code.claude.com/docs/en/hooks): commands that Claude Code itself runs at fixed points in its loop, whatever the model decides. They are registered in [`.claude/settings.json`](.claude/settings.json), and the scripts are in [`.claude/hooks/`](.claude/hooks).
+
+| Event | Script | What it does |
+|---|---|---|
+| `SessionStart` | `session-start.mjs` | Adds the branch and the number of uncommitted files to the agent's context, and warns when the session starts on `main` |
+| `UserPromptSubmit` | `prompt-secrets.mjs` | Blocks a prompt that contains something shaped like a credential, so it never reaches the model or the saved transcript |
+| `PreToolUse` on `Bash` | `guard-bash.mjs` | Denies Bun commands, commits and pushes on `main`, and attribution lines in commits and pull requests |
+| `PreToolUse` on `Edit` and `Write` | `guard-files.mjs` | Denies edits to `.env` files, Convex's generated code and `package-lock.json` |
+| `PostToolUse` on `Edit` and `Write` | `after-edit.mjs` | Formats the file with Biome, copies a changed n8n snippet into the workflow exports, and scans changed exports for secrets. Anything left over goes back to the agent to fix |
+| `Stop` | `stop-checks.mjs` | Runs lint and typecheck when code changed. A failure blocks the stop and hands the agent the errors |
+
+How they are built:
+- **Decisions are pure functions** (`.claude/hooks/rules.mjs`), unit tested in `tests/unit/claude-hooks.test.ts`. The same tests run each script with the JSON event Claude Code sends on stdin and check the answer.
+- **Each hook answers in the format its event defines:** `permissionDecision: "deny"` for `PreToolUse`, `decision: "block"` for `UserPromptSubmit` and `Stop`, and exit code 2 with the reason on stderr for `PostToolUse`.
+- **The `Stop` hook cannot loop.** It always allows a stop when `stop_hook_active` is set, and it skips a working tree it has already passed.
+- **One list of secret patterns** (`scripts/secret-patterns.mjs`) serves both the prompt hook and `npm run check:n8n`.
+- **Hooks guide the agent; they are not the security boundary.** A pattern match on a shell command can be worked around, so nothing depends on a hook alone: CI repeats every check, and access control lives in Convex.
+- **Events left out on purpose.** There is no `PermissionRequest` hook, because approving permission prompts automatically would remove the review a person gives them. `Notification`, `PreCompact`, `SubagentStop` and `SessionEnd` have nothing to enforce in this repository.
+
+Claude Code runs a project's hooks only after you accept its trust prompt for the folder, and `/hooks` lists them.
+
 ## Project layout
 
 ```
@@ -543,9 +566,10 @@ n8n/
   snippets/               shared Code-node code (settings, email layout), synced by npm run sync:n8n
   Caddyfile               gateway for the local tunnel: forwards /webhook/* only
   README.md               import guide and node-by-node configuration
-tests/unit/               route rules and n8n Code-node tests
+tests/unit/               route rules, security headers, n8n Code-node tests and Claude Code hook tests
 tests/e2e/                Playwright end-to-end specs (lending flow, reports, public page)
-scripts/check-n8n-exports.mjs, sync-n8n-snippets.mjs, n8n-local-setup.mjs
+scripts/check-n8n-exports.mjs, sync-n8n-snippets.mjs, n8n-local-setup.mjs, secret-patterns.mjs
+.claude/                  Claude Code hooks: settings.json registers them, hooks/ holds the scripts
 docker-compose.yml        local n8n, with a webhook-only gateway and a tunnel
 ```
 

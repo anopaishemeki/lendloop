@@ -15,6 +15,7 @@ LendLoop is a neighborhood tool-lending board: Next.js 16 (App Router), strict T
 - Then push, `gh pr create`, wait for CI, `gh pr merge --squash --delete-branch`, and pull `main`.
 - The Bash tool mangles backslashes and apostrophes in heredocs. Write files with Write/Edit (or a Python script file).
 - Keep Convex changes backward compatible (new args and fields optional): the live Vercel app uses the dev deployment, and `npx convex dev` reaches it before the frontend that expects a breaking change is deployed. After each merge, push Convex again from `main`.
+- Hooks in `.claude/` enforce several of these rules (README, "Claude Code hooks"). When one refuses an action, do what its message says; never route around it. To change a rule, edit `.claude/hooks/rules.mjs` together with `tests/unit/claude-hooks.test.ts`.
 
 ## Commands
 

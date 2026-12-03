@@ -96,6 +96,7 @@ PR numbers refer to https://github.com/anopaishemeki/lendloop/pulls?q=is%3Amerge
 | X-18 | Vercel Web Analytics, privacy-preserving | `src/components/site-analytics.tsx` in the root layout: cookieless page views, query strings stripped before sending | L (enabled on the Vercel project) | #40 | ✅ |
 | X-19 | Fast, static landing page | `/` is prerendered (refreshed every 60 s) and outside the proxy matcher; Clerk and Convex load only in the `(app)`, `(admin)` and `(auth)` layouts; `robots.txt` | L (Lighthouse: mobile 95 / desktop 100 performance) | #41 | ✅ |
 | X-20 | One-command local n8n | `docker-compose.yml` (n8n, a webhook-only gateway, a tunnel) and `npm run setup:n8n`, which imports, links and publishes the workflows | L (run from an empty volume; signed and unsigned requests through the tunnel) | #43 | ✅ |
+| X-21 | Claude Code hooks that enforce the working rules | `.claude/settings.json` and `.claude/hooks/`: six hooks on five events (branch per change, npm only, protected files, formatting, secrets kept out of prompts, lint and typecheck before finishing) | T (`claude-hooks.test.ts`), L (each hook exercised in a live session) | this PR | ✅ |
 
 ## 3. Quality, security and reliability
 
