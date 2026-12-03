@@ -27,6 +27,7 @@ Thumbs.db
 .idea/
 
 # local tooling
+.claude/settings.local.json
 /graft/
 .ignore
 .vercel

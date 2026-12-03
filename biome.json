@@ -14,7 +14,7 @@
     }
   },
   "files": {
-    "includes": ["!.claude", "!convex/_generated", "!n8n/workflows"]
+    "includes": ["!convex/_generated", "!n8n/workflows"]
   },
   "javascript": {
     "formatter": {
