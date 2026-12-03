@@ -2,13 +2,12 @@
 // values. Run before committing exports: `npm run check:n8n`.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { SECRET_PATTERNS } from "./secret-patterns.mjs";
 import { workflowFiles } from "./sync-n8n-snippets.mjs";
 
-const SECRET_PATTERNS = [
-  ["Resend API key", /\bre_[A-Za-z0-9_]{16,}/u],
-  ["bearer token", /Bearer\s+[A-Za-z0-9._-]{16,}/u],
-  ["64-char hex secret", /\b[0-9a-f]{64}\b/u],
-  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/u],
+// Besides the shared patterns: a literal value in a field named like a secret.
+const EXPORT_PATTERNS = [
+  ...SECRET_PATTERNS,
   [
     "literal secret field",
     /"(?:secret|password|apiKey|token)"\s*:\s*"[^"={][^"]*"/iu,
@@ -32,7 +31,7 @@ for (const filePath of files) {
       }
     }
   }
-  for (const [label, pattern] of SECRET_PATTERNS) {
+  for (const [label, pattern] of EXPORT_PATTERNS) {
     if (pattern.test(text))
       problems.push(`${file}: looks like it contains a ${label}`);
   }
