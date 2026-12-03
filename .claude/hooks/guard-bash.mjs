@@ -1,18 +1,13 @@
 // PreToolUse (Bash): refuses commands that break the repo's working rules.
-import { answer, git, readEvent } from "./lib.mjs";
-import { bashVerdict } from "./rules.mjs";
+// This runs before every shell command, so it asks git for the branch only
+// when the command commits or pushes.
+import { currentBranch, deny, readEvent } from "./lib.mjs";
+import { bashVerdict, needsBranch } from "./rules.mjs";
 
 const event = await readEvent();
+const command = event.tool_input?.command ?? "";
 const reason = bashVerdict(
-  event.tool_input?.command ?? "",
-  git("rev-parse", "--abbrev-ref", "HEAD")
+  command,
+  needsBranch(command) ? currentBranch() : null
 );
-if (reason) {
-  answer({
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "deny",
-      permissionDecisionReason: reason,
-    },
-  });
-}
+if (reason) deny(reason);

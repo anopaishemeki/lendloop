@@ -6,15 +6,17 @@ import {
   bashVerdict,
   changedFiles,
   fileVerdict,
-  isFormattable,
+  isCodeFile,
+  needsBranch,
 } from "../../.claude/hooks/rules.mjs";
-import { findSecret } from "../../scripts/secret-patterns.mjs";
+import { findSecret, KEY_PATTERNS } from "../../scripts/secret-patterns.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const HOOKS = path.join(ROOT, ".claude/hooks");
 
 // Assembled at run time so no secret scanner mistakes a fixture for a leak.
 const fake = (prefix: string, length: number) => prefix + "a1B2".repeat(length);
+const TRAILER = ["Co-Authored-By", " Claude <claude@example.com>"].join(":");
 
 describe("bashVerdict", () => {
   test.each([
@@ -23,7 +25,7 @@ describe("bashVerdict", () => {
     "npm test && bun run build",
     "cd app; bunx shadcn add button",
   ])("refuses Bun: %s", (command) => {
-    expect(bashVerdict(command, "feat/x")).toContain("npm and npx only");
+    expect(bashVerdict(command, null)).toContain("npm and npx only");
   });
 
   test.each([
@@ -35,11 +37,17 @@ describe("bashVerdict", () => {
     expect(bashVerdict(command, "feat/x")).toBeNull();
   });
 
-  test("refuses attribution lines in a commit or pull request", () => {
-    const commit = 'git commit -m "fix\n\nCo-Authored-By: Claude <x@y.z>"';
+  test("refuses an attribution trailer or footer in a commit or pull request", () => {
+    const commit = `git commit -m "fix: typo\n\n${TRAILER}"`;
     expect(bashVerdict(commit, "feat/x")).toContain("no attribution lines");
-    const pr = 'gh pr create --body "Generated with [Claude Code](x)"';
+    const pr = 'gh pr create --body "Generated with [Claude Code](https://x)"';
     expect(bashVerdict(pr, "feat/x")).toContain("no attribution lines");
+  });
+
+  test("allows a commit that only mentions attribution", () => {
+    const mention =
+      'git commit -m "docs: explain why there is no Co-Authored-By line"';
+    expect(bashVerdict(mention, "feat/x")).toBeNull();
   });
 
   test("refuses a commit on main, but not one that branches first", () => {
@@ -66,6 +74,15 @@ describe("bashVerdict", () => {
   });
 });
 
+describe("needsBranch", () => {
+  test("is true only for commands that commit or push", () => {
+    expect(needsBranch("git commit -m x")).toBe(true);
+    expect(needsBranch("npm test && git push")).toBe(true);
+    expect(needsBranch("git status")).toBe(false);
+    expect(needsBranch("npm run build")).toBe(false);
+  });
+});
+
 describe("fileVerdict", () => {
   test.each([
     ".env",
@@ -89,18 +106,16 @@ describe("fileVerdict", () => {
   });
 });
 
-describe("isFormattable and changedFiles", () => {
-  test("covers what Biome handles and skips what it ignores", () => {
-    expect(isFormattable("src/app/page.tsx")).toBe(true);
-    expect(isFormattable(".claude/hooks/rules.mjs")).toBe(true);
-    expect(isFormattable("README.md")).toBe(false);
-    expect(isFormattable("n8n/workflows/lendloop-error-handler.json")).toBe(
-      false
-    );
-    expect(isFormattable("convex/_generated/api.js")).toBe(false);
+describe("isCodeFile and changedFiles", () => {
+  test("code files trigger the checks, prose and images do not", () => {
+    expect(isCodeFile("src/app/page.tsx")).toBe(true);
+    expect(isCodeFile(".claude/hooks/rules.mjs")).toBe(true);
+    expect(isCodeFile("README.md")).toBe(false);
+    expect(isCodeFile("docs/screenshots/board.png")).toBe(false);
   });
 
   test("reads paths from git status, taking a rename's new name", () => {
+    // The first line starts with a space, as real porcelain output does.
     const porcelain = " M src/a.ts\n?? src/b.ts\nR  old.ts -> src/c.ts\n";
     expect(changedFiles(porcelain)).toEqual([
       "src/a.ts",
@@ -116,16 +131,27 @@ describe("findSecret", () => {
     ["Resend API key", fake("re_", 6)],
     ["Clerk secret key", fake("sk_test_", 6)],
     ["GitHub token", fake("ghp_", 9)],
-    ["64-char hex secret", "0123456789abcdef".repeat(4)],
     ["private key", "-----BEGIN RSA PRIVATE KEY-----"],
-  ])("recognises a %s", (label, value) => {
-    expect(findSecret(`please use ${value} for this`)).toBe(label);
+  ])("recognises a %s in a prompt", (label, value) => {
+    expect(findSecret(`please use ${value} for this`, KEY_PATTERNS)).toBe(
+      label
+    );
   });
 
-  test("lets ordinary prompts and public keys through", () => {
-    expect(findSecret("rename the reminders table")).toBeNull();
-    expect(findSecret(`the publishable key ${fake("pk_test_", 6)}`)).toBeNull();
-    expect(findSecret("commit 0d8d34b touched re_export.ts")).toBeNull();
+  test("lets ordinary prompts, public keys, hashes and curl lines through", () => {
+    const check = (text: string) => findSecret(text, KEY_PATTERNS);
+    expect(check("rename the reminders table")).toBeNull();
+    expect(check(`the publishable key ${fake("pk_test_", 6)}`)).toBeNull();
+    expect(check("commit 0d8d34b touched re_export.ts")).toBeNull();
+    expect(check(`sha256 ${"0123456789abcdef".repeat(4)}`)).toBeNull();
+    expect(
+      check("curl -H 'Authorization: Bearer abcdefghijklmnopq'")
+    ).toBeNull();
+  });
+
+  test("the export scan also catches the looser shapes", () => {
+    expect(findSecret("0123456789abcdef".repeat(4))).toBe("64-char hex secret");
+    expect(findSecret("Bearer abcdefghijklmnopqrstu")).toBe("bearer token");
   });
 });
 
@@ -194,10 +220,18 @@ describe("hook scripts", () => {
     ).toBeNull();
   });
 
-  test("session-start adds the branch and the rules as context", () => {
-    const { output } = runHook("session-start.mjs", { source: "startup" });
-    expect(output.hookSpecificOutput.hookEventName).toBe("SessionStart");
-    expect(output.hookSpecificOutput.additionalContext).toContain("Branch:");
+  test("session-start is silent unless the session starts in a bad state", () => {
+    const { output, status } = runHook("session-start.mjs", {
+      source: "startup",
+    });
+    expect(status).toBe(0);
+    // It warns on main or without dependencies, and otherwise says nothing.
+    if (output) {
+      expect(output.hookSpecificOutput.hookEventName).toBe("SessionStart");
+      expect(output.hookSpecificOutput.additionalContext).toMatch(
+        /on main|node_modules/u
+      );
+    }
   });
 
   test("stop-checks never blocks a stop that a stop hook already continued", () => {

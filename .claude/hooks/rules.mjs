@@ -1,7 +1,13 @@
 // The decisions the hooks make, as pure functions so they can be unit tested
-// (tests/unit/claude-hooks.test.ts). Each returns the reason to refuse, or
-// null to let the action through. The rules restate CLAUDE.md: the hooks turn
-// instructions Claude is asked to follow into checks it cannot skip.
+// (tests/unit/claude-hooks.test.ts). Each verdict is the reason to refuse, or
+// null to let the action through. The rules restate CLAUDE.md: hooks turn
+// instructions the model is asked to follow into checks that run whatever the
+// model decides.
+//
+// These match the text of a shell command, which cannot be parsed reliably.
+// They can miss an indirect command and can fire on one that only quotes a
+// forbidden phrase, so the patterns are kept narrow and nothing depends on
+// them alone (CI repeats the checks that matter).
 
 // `bun` or `bunx` where a command starts: line start, or after ; & | (
 const BUN = /(?:^|[;&|(]\s*)bunx?\b/u;
@@ -10,7 +16,14 @@ const PUSH = /\bgit\s+push\b/u;
 const PUSH_TO_MAIN = /\bgit\s+push\b[^;&|]*[\s:]main(?:\s|$)/u;
 const NEW_BRANCH = /\bgit\s+(?:checkout\s+-[bB]|switch\s+-[cC])\b/u;
 const PR_CREATE = /\bgh\s+pr\s+create\b/u;
-const ATTRIBUTION = /co-authored-by:|generated with \[?claude/iu;
+// A real trailer (name and <email>) or the tool's footer link, not a mention.
+const ATTRIBUTION =
+  /co-authored-by:\s*\S[^\n]*<[^>\n]+>|generated with \[claude code\]/iu;
+
+/** Whether the verdict depends on the branch, so the hook only asks git then. */
+export function needsBranch(command) {
+  return COMMIT.test(command) || PUSH.test(command);
+}
 
 /** PreToolUse on Bash. `branch` is the branch checked out when it runs. */
 export function bashVerdict(command, branch) {
@@ -21,7 +34,7 @@ export function bashVerdict(command, branch) {
     (COMMIT.test(command) || PR_CREATE.test(command)) &&
     ATTRIBUTION.test(command)
   ) {
-    return 'Commits and pull requests here carry no attribution lines (CLAUDE.md). Remove the "Co-Authored-By" or "Generated with" line; AI use is disclosed once, in the README.';
+    return "Commits and pull requests here carry no attribution lines (CLAUDE.md). Remove the co-author trailer or the generated-with footer; AI use is disclosed once, in the README.";
   }
   // A command that creates its branch first is fine: `git checkout -b x && git commit`.
   const staysOnMain = branch === "main" && !NEW_BRANCH.test(command);
@@ -50,15 +63,13 @@ export function fileVerdict(file) {
 }
 
 const CODE_FILE = /\.(?:ts|tsx|js|mjs|cjs|json|css)$/u;
-// Biome leaves these alone too (see biome.json).
-const UNFORMATTED = /^(?:convex\/_generated|n8n\/workflows|node_modules)\//u;
 
-/** Files Biome formats and lints. */
-export function isFormattable(file) {
-  return CODE_FILE.test(file) && !UNFORMATTED.test(file);
+/** Whether a change to this file is worth a lint and typecheck run. */
+export function isCodeFile(file) {
+  return CODE_FILE.test(file);
 }
 
-/** The paths in `git status --porcelain` output. */
+/** The paths in untrimmed `git status --porcelain` output. */
 export function changedFiles(porcelain) {
   return porcelain
     .split("\n")
